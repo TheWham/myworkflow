@@ -118,11 +118,13 @@ function herdr {
         s.update(self.task, {"CompleteStage": "GRILL"})
         s.update(self.task, {"CompleteStage": "TO_SPEC", "DiagramTypes": types})
 
-    def bundle(self):
+    def bundle(self, kind="code"):
         self.plan()
         self.finish(self.start("SPEC"))
         self.rows = [dict(id="B", depends=["A"], risk="high", size="small", acceptance=["b"]),
                      dict(id="A", depends=[], risk="low", size="small", acceptance=["a"])]
+        for row in self.rows:
+            row["kind"] = kind
         save(self.task / "tickets.json", self.rows)
         s.update(self.task, {"CompleteStage": "TICKETS"})
 
@@ -195,6 +197,56 @@ function herdr {
         self.finish(self.start("DISCUSS"), "STILL_DISAGREE")
         self.assertRaises(ValueError, self.start, "DISCUSS")
         self.assertRaises(ValueError, s.update, self.task, {"Approve": True})
+
+    def install_browser_skill(self, name):
+        folder = self.root / "skills" / name
+        folder.mkdir()
+        (folder / "SKILL.md").write_text(name)
+
+    @patch.object(skills.shutil, "which", return_value="ego-browser.exe")
+    def test_web_verify_fallback_and_isolation(self, which):
+        self.enterContext(patch.object(Path, "home", return_value=self.root))
+        with self.assertRaisesRegex(ValueError, "webapp-testing"):
+            skills.grant(self.task, "claude", "VERIFY", "web")
+        self.install_browser_skill("webapp-testing")
+        for role in ("claude", "hydrogen"):
+            self.assertNotIn("ego-browser", skills.resources(role, "VERIFY", "web"))
+        self.install_browser_skill("ego-browser")
+        for role in ("claude", "hydrogen"):
+            self.assertTrue(set(skills.WEB_VERIFY) <= skills.resources(role, "VERIFY", "web").keys())
+            self.assertNotIn("ego-browser", skills.resources(role, "VERIFY", "code"))
+            self.assertNotIn("ego-browser", skills.resources(role, "GREEN", "web"))
+            self.assertNotIn("Skill(ego-browser)", skills.session_settings(role)["permissions"]["deny"])
+        self.assertNotIn("ego-browser", skills.resources("claude", "RED", "web"))
+        self.assertIn("Skill(ego-browser)", skills.session_settings("codex")["permissions"]["deny"])
+        which.return_value = None
+        paths = read(skills.grant(self.task, "claude", "VERIFY", "web"))["skills"]
+        self.assertIn("webapp-testing", paths)
+        self.assertNotIn("ego-browser", paths)
+
+    @patch.object(skills.shutil, "which", return_value="ego-browser.exe")
+    def test_full_web_verifier_switch(self, which):
+        self.enterContext(patch.object(Path, "home", return_value=self.root))
+        self.install_browser_skill("ego-browser")
+        self.bundle("web")
+        s.update(self.task, {"Approve": True})
+        for executor, verifier in (("claude", "hydrogen"), ("hydrogen", "claude")):
+            self.finish(self.start("GREEN", Agent=executor))
+            self.finish(self.start("VERIFY", Agent=verifier))
+            self.assertIn("ego-browser", read(self.task / f"{verifier}.skills.json")["skills"])
+        self.finish(self.start("REVIEW"))
+
+    @patch.object(skills.shutil, "which", return_value="ego-browser.exe")
+    def test_standard_web_plan(self, which):
+        self.install_browser_skill("ego-browser")
+        (self.task / "plan.md").write_text("approved\nVERIFY: web\n", encoding="utf-8-sig")
+        s.update(self.task, {"Route": "Standard"})
+        s.update(self.task, {"Approve": True})
+        for stage in ("RED", "GREEN", "VERIFY", "REVIEW"):
+            run = self.start(stage)
+            manifest = read(self.task / (run["role"] + ".skills.json"))
+            self.assertEqual("ego-browser" in manifest["skills"], stage == "VERIFY")
+            self.finish(run)
 
     def test_skill_isolation_and_fallback(self):
         roots = skills.roots().copy()

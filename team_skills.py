@@ -1,5 +1,6 @@
 """Role grants and local, stage-specific Skill discovery. Never install into a CLI home."""
 import os
+import shutil
 from pathlib import Path
 
 from team_core import ROLES, save
@@ -7,6 +8,7 @@ from team_core import ROLES, save
 # The keys are the only roles allowed to perform a given stage.
 BUILD = ("implement", "tdd", "codebase-design", "domain-modeling")
 TEST = ("tdd", "domain-modeling")
+WEB_VERIFY = ("ego-browser", "webapp-testing")
 REVIEW = ("code-review", "codebase-design", "domain-modeling")
 MATRIX = {
     "SETUP": {"neon": ("setup-matt-pocock-skills",)},
@@ -44,7 +46,10 @@ def resources(role, stage, kind=None):
     if role not in MATRIX.get(stage, {}):
         raise ValueError(f"{role} has no grant for {stage}")
     names = MATRIX[stage][role]
-    if kind == "web" and stage in ("RED", "VERIFY"):
+    web_verify = kind == "web" and stage == "VERIFY"
+    if web_verify:
+        names += WEB_VERIFY
+    elif kind == "web" and stage == "RED":
         names += ("webapp-testing",)
     dirs = roots()
     # Resolve relative references in the original package, including companion files.
@@ -58,6 +63,12 @@ def resources(role, stage, kind=None):
                 break
         else:
             result[name] = None
+    if web_verify:
+        # Keep Playwright available for regression and runtime fallback.
+        if not result["ego-browser"] or not shutil.which("ego-browser"):
+            del result["ego-browser"]
+        elif not result["webapp-testing"]:
+            del result["webapp-testing"]
     return result
 
 
@@ -101,7 +112,7 @@ def inventory(o):
 def session_settings(role):
     # Keep hooks, gateway and built-in commands (including /compact) enabled.
     allowed = {n for grants in MATRIX.values() for n in grants.get(role, ())}
-    if role in ("claude", "hydrogen"):
-        allowed.add("webapp-testing")
+    if role in MATRIX["VERIFY"]:
+        allowed.update(WEB_VERIFY)
     installed = {p.parent.name for d in roots()[role] for p in d.glob("*/SKILL.md")}
     return {"permissions": {"deny": [f"Skill({name})" for name in sorted(installed - allowed)]}}

@@ -28,6 +28,9 @@ Run -Route Auto with the flags below. Write scope, risk, seam, exclusions and ex
 plan.md. Remove the DRAFT marker. Stop for explicit user approval before implementation.
 Use -Approve only once the user approves the complete package. Never assume consent.
 Run -Workflow after every transition. Every dispatch must include -Stage and -ExpectedFile.
+For browser acceptance in Standard, Direct or Fast, put `VERIFY: web` on its own line in
+plan.md before approval. In Full set kind to "web" on the relevant tickets instead.
+Include the approved test target, test data and observable checks.
 
 - -HighRisk (permissions, money, migration, integrity, architecture) or -CrossModule requires Full.
 - -ExploreOnly is read-only. -Uncertain selects Debug, Codex DEBUG writes diagnosis.md, optional

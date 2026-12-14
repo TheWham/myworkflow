@@ -270,7 +270,12 @@ def prepare(task, path, runtime, o, current):
             raise ValueError("wrong role or missing team identity")
         context_guard.check_dispatch(task, f, role)
         if agent and stage != "ADVISOR":
-            manifest = team_skills.grant(task, role, stage, ticket and ticket["kind"])
+            kind = ticket and ticket["kind"]
+            if stage == "VERIFY" and f["mode"] in ("Standard", "Direct", "Fast"):
+                plan = (task / "plan.md").read_text(encoding="utf-8-sig")
+                if re.search(r"(?im)^[ \t]*VERIFY:[ \t]*web[ \t]*$", plan):
+                    kind = "web"
+            manifest = team_skills.grant(task, role, stage, kind)
             role_file = next(Path(__file__).with_name("prompts").glob("??-" + role + "-*.md"))
             prompt += (f" Read '{role_file}', '{task / 'plan.md'}' and only this stage's SKILL.md paths"
                        f" in '{manifest}' directly. Role and workflow restrictions take precedence."

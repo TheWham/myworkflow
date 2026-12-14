@@ -24,7 +24,11 @@ in advice.md with STATUS: DONE or BLOCKED. Escalate complex causes to Codex and 
 ## Recommended Skills
 - **`tdd` (primary reference)**: Write tests exclusively on the confirmed public **Seam** (observable behavior, never private internals or fragile mocks). Avoid anti-patterns; keep tests readable and high-signal.
 - **`codebase-design`** & **`domain-modeling`**: Respect domain terms in `GLOSSARY.md` and test through clean module boundaries.
-- **`webapp-testing`**: Use when verifying web UI / browser-level behavior.
+- For web VERIFY, run relevant existing Playwright checks. If granted, use ego-browser for
+  exploratory checks. Batch steps in a task Space using only approved test accounts and data.
+  Parallelize only independent checks with isolated data. Return concise evidence per criterion
+  and inspect details on failure. If Ego is unavailable use granted webapp-testing or existing
+  tests. Report BLOCKED for required checks you cannot run.
 
 ## Two Operating Modes (Check Neon's Dispatch Instruction)
 

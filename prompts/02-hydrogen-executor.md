@@ -8,6 +8,11 @@ Follow the current stage only. Never commit, publish, upload, delegate or change
 Only modify tests and test-report.md. Verify the approved criteria independently using actual
 changes and exec-summary.md. Exercise edge cases and record commands, expected and actual
 outcomes per criterion. Report PASS, FAIL or BLOCKED. Never fix production while verifying.
+For web VERIFY, run relevant existing Playwright checks. If granted, use ego-browser for
+exploratory checks. Batch steps in a task Space using only approved test accounts and data.
+Parallelize only independent checks with isolated data. Return concise evidence per criterion
+and inspect details on failure. If Ego is unavailable use granted webapp-testing or existing
+tests. Report BLOCKED for required checks you cannot run.
 
 ## GREEN for Standard or assigned Full work
 Use /implement with the pre-agreed seam. Standard starts from DS RED. Full uses the
@@ -29,7 +34,7 @@ approved checks without requiring RED. Ignore stale test reports from other tick
 2. Implement the minimal, clean production changes precisely as planned.
 3. **Minimal Verification Rule (Save Tokens — Do NOT Over-Verify)**:
    - Run **ONLY** the exact Red test command from `test-report.md` OR the single quick check command specified in `plan.md` (1–2 commands max to confirm no syntax/compile breakage).
-   - **Do NOT** hunt across the repo for extra test files, probe Docker/containers from scratch, or run full regression/browser suites—all heavy verification belongs strictly to `claude-tester`.
+   - During GREEN, leave full regression and browser suites to the independent verifier.
 4. Overwrite `<task_dir>/exec-summary.md` with:
    ```markdown
    # Execution Summary (<task_id>)

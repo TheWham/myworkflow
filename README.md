@@ -42,7 +42,7 @@
 | 拆票 `TICKETS` | Neon · `to-tickets` | 哪部分能独立验证，哪张票要等待前置能力？ | `tickets.json` 含依赖、风险、规模和验收条件 |
 | 用户审批 | Neon 汇总，用户确认 | 是否接受范围、设计、分工和验收标准？ | 审批绑定当次材料。已审内容变化后须重新预审和批准 |
 | 实现 `GREEN` | Hydrogen 或 Claude · `implement`、`tdd` | 完成当前票，说明改动、测试和遗留风险 | `exec-summary.md` |
-| 独立验证 `VERIFY` | 另一角色 · `tdd`、`domain-modeling` | 用独立证据逐条检验验收条件，网页票加用 `webapp-testing` | `test-report.md` 含每条 `AC` 的结果和证据 |
+| 独立验证 `VERIFY` | 另一角色 · `tdd`、`domain-modeling` | 用独立证据逐条检验验收条件，网页票按本机环境加入 `ego-browser` 或 `webapp-testing`，可同时使用 | `test-report.md` 含每条 `AC` 的结果和证据 |
 | 最终审查 `REVIEW` | Codex · `code-review` | 分开检查工程质量与需求覆盖，防止只看测试结果漏掉权限缺口 | `review.md`。有图时再执行 `CALIBRATE` 校准交付图 |
 
 ### 两张票如何交接
@@ -80,6 +80,14 @@ AC 2 PASS 解析 CSV 表头，仅含订单号、日期和金额，不含手机�
 | 验证 A 的接口行为 | `tdd`、`domain-modeling` |
 | 实现 B 的页面提示 | `implement`、`tdd`、`codebase-design`、`domain-modeling` |
 | 分析独立的日志问题 | `triage` |
+
+### 网页验收
+
+在 Full 的 `tickets.json` 中给需要浏览器验收的票设置 `"kind": "web"`。Standard、Direct、Fast 在审批前往 `plan.md` 单独写一行 `VERIFY: web`。同时写清测试地址、允许使用的测试数据和预期结果。普通代码任务沿用原清单。
+
+浏览器技能跟随 `VERIFY`。Standard 和 Full 常规票由 DS 验收，Direct、Fast 和 Full 低风险小票由 Hydrogen 验收。调度器能找到 [Ego Lite](https://github.com/citrolabs/ego-lite) 的 `ego-browser` 命令和同名技能时，会把它加入验收清单。已安装的 `webapp-testing` 也会保留。缺少 Ego Lite 时沿用 `webapp-testing`，两者都不可用时停止网页验收派发。
+
+验收者先运行相关 Playwright 回归脚本，再用 Ego Lite 在任务 Space 内批量执行探索性检查。仅在数据隔离时并行，逐条记录精简证据，失败时再看详情。若浏览器启动失败，使用已有脚本或清单中的备用技能完成检查，无法覆盖的必验项记录为 `BLOCKED`。调度器负责分配技能，具体浏览器操作由验收者执行。
 
 用这三条命令区分“角色需要什么”“本机装了什么”“实际从哪里加载”。
 

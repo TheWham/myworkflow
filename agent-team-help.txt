@@ -1,0 +1,80 @@
+Herdr Agent Team 2.1  |  命令速查
+
+快速开始
+  agent-team                        启动 Desktop 四人团队，在 Neon 中说明需求
+  agent-team -Tui                   在 Herdr TUI 中启动同一组角色
+  agent-team -List                  列出 TUI 工作区、窗格和 Desktop 终端
+  agent-team -Skills                按角色和阶段查看技能权限
+  agent-team -Skills -Agent claude   只看一个角色，可选 neon、hydrogen、codex、claude
+  agent-team -Skills -CheckSkills   检查原生、备用路径和缺失技能，缺失返回非零
+  agent-team -Skills -Installed     查看各 CLI 本地一级目录清单，按角色去重
+  agent-team -Help 或 -h            显示本帮助，不启动团队
+
+Neon 负责方案和调度。确认方案后，在 Neon 中回复“批准，开始执行”。
+另开一个终端查看监控。只在可信项目启动，现有启动参数会跳过部分权限确认。
+
+查看进度和用量
+  agent-team -Monitor               显示一次彩色状态快照，立即返回命令行
+  agent-team -Monitor -Watch        每两秒刷新，Ctrl+C 退出面板，不停止后台采集
+  agent-team -Monitor -Agent hydrogen     单角色详情，可选 neon、hydrogen、codex、claude
+  agent-team -Monitor -Once         兼容原有命令，效果与 -Monitor 相同
+  agent-team -Usage                 上下文、累计 Token、缓存、账户额度和费用快照
+  agent-team -Workflow              剩余阶段、人工审批、阻塞和执行 ID
+  agent-team -Health                监听器、连接、会话绑定和采集错误
+  agent-team -Incidents             异常编号、发生时间和恢复记录
+  agent-team -Report                当前任务复盘、历史统计和策略建议
+  agent-team -History               跨任务耗时、首次通过率、费用和返工次数
+
+多团队并行时，查询和操作请指定项目及任务。例如
+  agent-team -Monitor -ProjectPath "D:\scratch\demo" -TaskId feat-login
+未指定时优先选择当前项目最新任务。使用 worktree 时请填写实际工作目录。
+
+监听器
+  agent-team -EnableRecovery        先用 -Health 确认采集正常，再开启后台续等
+  agent-team -StopMonitor           停止当前任务的监听器，保留各角色进程
+  agent-team -StartMonitor          恢复当前任务的监听器
+  agent-team -NoMonitor             启动新团队，跳过监听器及状态栏采集
+默认关闭业务续等，开启上下文保护。续等沿用原分派，不会自动重发任务或重启角色。
+
+上下文管理
+  agent-team -Context                 查看上下文占用、保护和人工确认状态
+  agent-team -Compact -Agent hydrogen 安全停点发送一次 /compact，需实时监控验证
+  agent-team -Handoff -Agent hydrogen 保存本地交接摘要，不切换会话
+  agent-team -EnableAutoCompact       为当前任务开启自动压缩（默认开启）
+  agent-team -DisableAutoCompact      关闭自动压缩，保留检查点和分派保护
+  agent-team -CompactionHistory       查看压缩前后占用与结果
+  75% 更新检查点，85% 准备交接，90% 空闲且没有未结报告时压缩。
+  92% 暂停向该角色分派新任务。失败后先人工检查，确认后再用 -Compact。
+  切换或重启前需人工确认。另起关联任务用 -RelatedTaskId <旧编号>。
+
+任务与绘图
+  agent-team -Tickets               查看依赖顺序、审批、执行者和独立验证者
+  agent-team -Diagrams              查看设计稿、交付稿及本地 SVG 导出提示
+  agent-team -Diagrams -Open        在资源管理器打开本任务的图表目录
+
+启动选项
+  -ProjectPath <目录> -TaskId <新编号>     指定项目及新任务
+  -NamePrefix <前缀>                       区分多组角色
+  -WorktreeBranch <分支> -BaseRef <基线>   用 Git worktree 隔离修改
+  -NeonModel <模型> -HydrogenModel <模型>  指定两个 AGY 角色的模型
+  -SkipKickoff                             跳过给 Neon 的首次说明
+  -SpaceId <空间> -ReadyWaitSeconds <秒>    Desktop 空间和启动等待时间
+  -Label <标签> -StartTimeoutMs <毫秒>      TUI 工作区标签和单角色启动超时
+
+高级调度（通常由 Neon 调用，以下命令会修改任务状态）
+  -Route Auto                       按下面的标记选路，也可直接指定模式名
+    -HighRisk 或 -CrossModule       Full      需求、规格、预审、按需绘图、拆票、一次审批、实现、验证、审查与校准
+    -ExploreOnly                    Explore   只读探索
+    -Uncertain                      Debug     Codex 独立诊断
+    -Small -Verifiable              Direct    DS LIGHT，Hydrogen 验证
+    上一行再加 -Independent         Fast      DS GREEN，Hydrogen 验证
+    其余                            Standard  先写测试，再实现、验证和审查
+  -Approve                          仅在用户明确批准后记录当前方案摘要
+  -CompleteStage GRILL              记录 requirements.md，进入 /to-spec
+  -CompleteStage TO_SPEC            记录 plan.md，可加 -DiagramTypes "architecture,flow"
+  -CompleteStage TICKETS            预审与设计完成后校验 tickets.json，等待人工批准
+  Full 中 VERIFY 通过后自动选下一票，旧 -NextSlice 不再推进阶段。
+  -Abandon <执行ID>                 确认旧分派已终止后关闭记录，不会杀进程
+  -Policy approve -Proposal <编号>   记录长期建议的审批，rollback 记录回滚
+  -Check                            执行可信验证命令，检查 Git 工作区内容有无变化
+    PowerShell 7 示例  .\agent-team.ps1 -Check @('python','-m','unittest')

@@ -159,7 +159,7 @@ $task = @{ ProjectPath = 'D:\path\to\your-repo'; TaskId = 'feat-login' }
 
 `-Monitor` 和 `-Usage` 也从本机 Codex 最近会话的 token_count 读取账户额度，按实际窗口显示 5 小时和每周剩余量。仅检查最近 8 个日期目录中最新的 8 份日志末尾各 1 MiB。切换账号后可能仍显示上个账号的快照，超过 5 分钟或过重置时间标为过期。其他会话的 Token 和费用不计入任务。Codex 优先显示会话模型，未绑定时显示默认配置。Claude 的 DS V4.1 Flash 是目标模型，以匹配的网关记录为准。
 
-USD 优先显示匹配的网关金额，`~` 表示估算。缺少账单时，面板根据任务 Token 和所示模型给出标准 API 参考价，不计入费用历史。按 2026-12-14 的 [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra) 和 [DeepSeek Flash](https://api-docs.deepseek.com/quick_start/pricing) 价格计算。累计输入无法区分单次长上下文、缓存保留时长或峰谷时段时显示范围。订阅实际扣费以服务商账单为准。
+USD 优先显示匹配的网关金额，`~` 表示估算。缺少账单时，面板根据任务 Token 和所示模型给出标准 API 参考价，不计入费用历史。按  [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra) 和 [DeepSeek Flash](https://api-docs.deepseek.com/quick_start/pricing) 价格计算。累计输入无法区分单次长上下文、缓存保留时长或峰谷时段时显示范围。订阅实际扣费以服务商账单为准。
 
 Neon 和 Hydrogen 使用启动配置中的模型名称，按 [Gemini 4 标准 API 费率](https://aistudio.google.com/docs/pricing) 对已采样的非缓存输入、缓存读取和输出分别估价。若在窗格内手动切换模型，启动配置可能与实际模型不同。角色表的 USD 列直接显示金额或估算范围，部分网关金额用 `+` 标识。
 

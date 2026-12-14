@@ -2,31 +2,21 @@
 
 **Windows · PowerShell · Python · Herdr Desktop / TUI · v2.1**
 
-在同一个项目里，让四个 CLI 会话分别负责规划、实现、验证和审查。你在 Neon 窗口描述需求，查看方案后决定是否批准。每轮执行都会在目标项目中留下可检查的报告。即使中途超时，也能通过运行编号继续等待，避免重复派发同一份工作。
+**让模型做判断，让本地脚本负责排队、等待和核对报告。** MyWorkflow 把 Antigravity CLI、Codex CLI 和 Claude Code 接入同一个 Herdr 工作区。你把需求交给 Neon，审批方案后就能跟踪分工、执行进度和验收证据。
 
-[快速启动](#快速启动) · [六种工作流](#六种工作流) · [监控和调度](#监控和调度) · [项目结构](#项目结构) · [常见问题](#常见问题) · [命令速查](agent-team-help.txt)
+[协作架构](#协作架构) · [Matt 的工作流](#从澄清需求到逐票验收) · [统一管理 Skills](#统一管理-skills) · [节省 Token](#怎样节省-token) · [快速启动](#快速启动) · [六种工作流](#六种工作流) · [监控](#监控和调度) · [命令速查](agent-team-help.txt)
 
-> [!WARNING]
-> **只在可信项目和受控环境中启动。** 两种启动脚本都给 AGY 传入 `--dangerously-skip-permissions`，给 Codex 传入 `--dangerously-bypass-approvals-and-sandbox`。工作流审批用于约束调度顺序，角色写权限由提示词和流程约定。它们不能阻止 CLI 访问本机文件。建议先在可丢弃的测试项目中试用，启动前检查脚本、项目指令和本地工具权限。
+| 你要做的事 | 团队如何配合 |
+| --- | --- |
+| “这个模块为什么这样设计？” | **Explore** 由 Neon 只读探索，不启动实现、验证和审查轮次 |
+| “修复一个可以独立复现的小问题。” | **Fast** 在批准后让 Claude 实现，Hydrogen 独立验证 |
+| “导出功能要同时改接口、权限和页面。” | **Full** 先澄清权限边界、预审规格、拆出依赖关系，批准后逐票交付 |
 
-## 协作方式
+## 协作架构
 
-以普通功能改动为例，先让测试角色写出能复现问题的用例，再让实现角色修改代码。独立验证通过后，Codex 结合变更和测试证据给出审查结论。
+![Full 工作流。Neon 规划，Codex 预审，用户批准后由 Claude 和 Hydrogen 按票据风险互换实现与验证职责，全部通过后交给 Codex 审查。](docs/full-workflow.svg)
 
-```mermaid
-flowchart TD
-    A["向 Neon 描述需求"] --> B["选择模式并准备方案"]
-    B --> C{"用户批准方案？"}
-    C -->|需要调整| B
-    C -->|批准 Standard| D["Claude · RED 编写失败用例"]
-    D --> E["Hydrogen · GREEN 实现功能"]
-    E --> F["Claude · VERIFY 独立验证"]
-    F -->|通过| G["Codex · REVIEW 审查"]
-    F -->|失败| H["Neon 分析失败原因"]
-    G -->|要求修改| H
-    H -->|在返工上限内| E
-    G -->|通过| I["查看报告与变更"]
-```
+**谁决定下一步？** Neon 检查影响范围并提供风险标记，用户决定是否批准，调度器根据当前阶段、票据依赖和执行者身份判断能否派发。即便某个窗格已经空闲，缺少本轮有效报告时，流程也不会自动通过。
 
 四个会话可以单独交互。直接在某个窗格提问，不会自动推进调度器的阶段。需要审批、交接和验收记录时，从 Neon 开始。
 
@@ -37,7 +27,97 @@ flowchart TD
 | 左下 | `codex-reviewer` | `codex` | 架构预审、诊断、双轴审查、协商与本地绘图，业务代码只读 |
 | 右下 | `claude-tester` | `claude` | DS 负责独立测试、日志分析、按需 Advisor，并实现低风险小票 |
 
+## 从澄清需求到逐票验收
+
+本项目把 [Matt Pocock 的 Skills](https://github.com/mattpocock/skills) 中的需求追问、领域建模、规格编写、拆票和测试方法分配到不同角色。**Skills 指导每一步怎么做，MyWorkflow 负责谁来做、要交付什么、什么时候可以继续。** 下表是本仓库的 Full 编排。外部技能包需要另外安装，图表和网页测试按需加入。
+
+以“允许团队成员导出订单 CSV”为例。真正影响实现的是几个容易漏掉的问题：普通成员能导出谁的订单？导出的字段是否包含手机号？没有可导出数据时，接口和页面各自会发生什么？
+
+| 阶段 | 角色与主要 Skill | 这一步要解决的问题 | 留给下一步的材料 |
+| --- | --- | --- | --- |
+| 需求澄清 `GRILL` | Neon · `grill-with-docs`、`grilling`、`domain-modeling` | 对照仓库术语表和架构决策记录，问清“团队成员”和“可见订单”的定义 | `requirements.md` 记录决定与未解风险 |
+| 编写规格 `TO_SPEC` | Neon · `to-spec` | 把“不能越权”写成可复现的请求、预期响应和排除项 | `plan.md` 含接口约定和验收条件 |
+| 规格预审 `SPEC` | Codex · `code-review`、`codebase-design`、`domain-modeling` | 直接访问导出接口是否也受权限限制？现有接口能否满足约定？ | `spec-review.md`。要求修订时回到规格阶段 |
+| 可选设计 `DESIGN` | Codex · `drawio-diagram` | 权限在哪一层判断，哪些数据能进入文件？ | 可编辑的权限图、设计报告 |
+| 拆票 `TICKETS` | Neon · `to-tickets` | 哪部分能独立验证，哪张票要等待前置能力？ | `tickets.json` 含依赖、风险、规模和验收条件 |
+| 用户审批 | Neon 汇总，用户确认 | 是否接受范围、设计、分工和验收标准？ | 审批绑定当次材料。已审内容变化后须重新预审和批准 |
+| 实现 `GREEN` | Hydrogen 或 Claude · `implement`、`tdd` | 完成当前票，说明改动、测试和遗留风险 | `exec-summary.md` |
+| 独立验证 `VERIFY` | 另一角色 · `tdd`、`domain-modeling` | 用独立证据逐条检验验收条件，网页票加用 `webapp-testing` | `test-report.md` 含每条 `AC` 的结果和证据 |
+| 最终审查 `REVIEW` | Codex · `code-review` | 分开检查工程质量与需求覆盖，防止只看测试结果漏掉权限缺口 | `review.md`。有图时再执行 `CALIBRATE` 校准交付图 |
+
+### 两张票如何交接
+
+假设用户已确认“只能导出本团队订单，文件中不含手机号”。Neon 把改动拆成两张有依赖的票。
+
+| 票据 | 实现 → 验证 | 验收证据示例 |
+| --- | --- | --- |
+| A · 导出接口，高风险 | Hydrogen → Claude | 用两个团队的测试数据调用接口，核对返回的订单 ID 和 CSV 表头 |
+| B · 空列表提示，低风险小票，依赖 A | Claude → Hydrogen | 通过页面验证空列表提示，加入可导出订单后提示消失 |
+
+A 的实现者提交 `DONE` 后，独立验证者还要在报告中逐条给出证据。下面是**示例报告片段**，省略了运行编号和总状态。
+
+```text
+AC 1 PASS 以团队 A 身份请求导出，文件只含订单 A-01，未出现 B-01
+AC 2 PASS 解析 CSV 表头，仅含订单号、日期和金额，不含手机号
+```
+
+[票据调度器](full_flow.py) 检查验收项的数量、编号、结论和证据格式。A 验证通过后，B 才可执行。若最终审查要求返工 A，依赖 A 的 B 也要重新验证。脚本负责检查报告结构，证据是否真的覆盖业务风险由验证者和审查者判断。
+
+[Codex 的审查提示词](prompts/03-codex-reviewer.md) 要求分别给出**架构与规范**、**规格与验收**两份结论。即便代码结构清晰，跨团队数据泄露也会成为阻塞项。需要权衡的设计问题交给 Neon 讨论，轻微风格建议可标为 `NIT`，避免反复返工。
+
+## 统一管理 Skills
+
+打开 [team_skills.py](team_skills.py) 就能看到所有角色共用的 `MATRIX`。它以**阶段 → 角色 → 技能名称**记录分配规则。开发者可以在这里检查或调整某一步需要哪些能力，保留各 CLI 原有的技能目录。
+
+1. **按角色查找。** 优先查当前 CLI 的技能目录，找不到时再查本机 Gemini、Claude、Codex 等备用目录。直接引用原包中的 `SKILL.md`，保留配套文件的相对路径。
+2. **按阶段生成清单。** Neon 在规划阶段切换时更新清单。其他角色在受管分派前获得 `<role>.skills.json`，里面只有当前阶段需要的技能路径。必要技能缺失时，调度器会在发送提示前停止。
+3. **限制无关技能。** AGY 和 Claude 的任务设置按角色限制无关技能调用，Codex 启动时请求省略技能描述。分派提示再指定本阶段应读取的文件。CLI 对这些设置的支持可能不同，清单本身不提供文件访问隔离。
+
+同一个 Claude 会话在上面的两张票里承担不同职责。查看 `claude.skills.json` 就能看出分工变化。
+
+| Claude 当前工作 | 本阶段的技能清单 |
+| --- | --- |
+| 验证 A 的接口行为 | `tdd`、`domain-modeling` |
+| 实现 B 的页面提示 | `implement`、`tdd`、`codebase-design`、`domain-modeling` |
+| 分析独立的日志问题 | `triage` |
+
+用这三条命令区分“角色需要什么”“本机装了什么”“实际从哪里加载”。
+
+```powershell
+.\agent-team.ps1 -Skills -Agent claude
+.\agent-team.ps1 -Skills -Installed -Agent claude
+.\agent-team.ps1 -Skills -CheckSkills -Agent claude
+```
+
+`native` 表示在角色自己的目录找到，`fallback` 表示引用备用目录，`MISSING` 表示未解析到有效文件。完整检查会覆盖网页测试等可选场景。某个可选技能缺失会让检查命令返回非零，实际派发仅检查当次所需技能。
+
+## 怎样节省 Token
+
+优先减少重复请求和无关上下文。下面的轮次数指**首次成功路径上由调度器发给其他角色的阶段数**，不含 Neon 自己的规划、启动简报、返工或一个阶段内部的多次模型调用。
+
+| 场景 | 派发阶段 | 次数 |
+| --- | --- | ---: |
+| Explore 只读探索 | Neon 自行处理 | 0 |
+| Direct 小改动 | LIGHT → VERIFY | 2 |
+| Fast 独立小票 | GREEN → VERIFY | 2 |
+| Standard 常规开发 | RED → GREEN → VERIFY → REVIEW | 4 |
+| Full 两张票，无图 | SPEC → 两轮 GREEN 与 VERIFY → REVIEW | 6 |
+
+**例子：执行者跑测试需要 10 分钟，Neon 怎么等？** [分派脚本](dispatch-agent.ps1) 把等待交给本地程序。程序检查终端状态和报告，Neon 无需每隔几十秒请求模型读一次屏幕。超时后使用 [wait-agent.ps1](wait-agent.ps1) 和原运行编号续等，避免重复发送任务。等待循环本身不调用模型，执行者的工作仍然消耗 Token。
+
+| 其他节省点 | 具体做法 |
+| --- | --- |
+| 缩短交接提示 | 只传任务、票号、文件路径和预期报告。接收者按需读取规格与验收条件，减少整段对话的重复粘贴 |
+| 按需读取技能 | 给验证者提供测试相关技能，绘图和实现说明留给对应阶段。读取文件的内容仍会进入上下文 |
+| 限制重复审查 | 返工复审聚焦增量差异和上轮问题，修复最多三次、讨论最多两轮。达到上限后交由人判断 |
+| 保留可恢复的进度 | 高占用时写检查点和交接摘要。压缩本身可能消耗额度，详见[上下文保护](#上下文保护) |
+
+**如何确认有没有省下来？** 用 `-Usage` 查看每个角色的输入、输出和缓存，用 `-History` 比较同类任务的首次通过率、耗时和返工次数。比较时尽量保持任务规模、模型和验收标准一致。阶段数只能说明省去了哪些派发，无法直接换算成固定的 Token 节省比例。
+
 ## 快速启动
+
+> [!WARNING]
+> **只在可信项目和受控环境中启动。** 两种启动脚本都给 AGY 传入 `--dangerously-skip-permissions`，给 Codex 传入 `--dangerously-bypass-approvals-and-sandbox`。工作流审批用于约束调度顺序，角色写权限由提示词和流程约定。它们不能阻止 CLI 访问本机文件。建议先在可丢弃的测试项目中试用，启动前检查脚本、项目指令和本地工具权限。
 
 ### 1. 准备环境
 
@@ -104,12 +184,6 @@ Get-Content (Join-Path $demo 'README.md')
 Get-ChildItem (Join-Path $demo '.herdr-flow/smoke-test/rounds') -Recurse
 ```
 
-### 角色和技能
-
-`agent-team -Skills` 显示 [角色与阶段权限](team_skills.py)。`agent-team -Skills -CheckSkills` 列出每项技能的原生路径、备用路径或 MISSING，缺失时退出码非零。`agent-team -Skills -Installed` 查看每种 CLI 一级目录中实际安装的技能。三者均可加 `-Agent claude` 等角色过滤条件。角色名 `ds` 等价于 `claude`，分派脚本仍使用 state.json 中的完整终端名。
-
-当前角色的技能清单为任务目录中的 `<role>.skills.json`。Neon 在规划切换时、其他角色在分派时按阶段读取 SKILL.md，包括禁用自动调用的入口技能。网页票验证额外读取 webapp-testing。Claude 优先使用 CLAUDE_CONFIG_DIR，若 .kscc 缺包则直接引用本机 Gemini、.claude 或 Codex 中的同名包和配套文件。缺少当前步骤所需技能会停止分派。AGY 和 Claude 的会话设置限制无关 Skill 调用，Codex 通过会话参数缩减技能描述。原生界面中的显示和执行限制取决于 CLI 支持程度。清单不提供文件系统隔离。全局设置保持不变。
-
 ### 方式 A：在当前项目目录直接启动（单任务串行）
 
 ```powershell
@@ -159,7 +233,7 @@ $task = @{ ProjectPath = 'D:\path\to\your-repo'; TaskId = 'feat-login' }
 
 `-Monitor` 和 `-Usage` 也从本机 Codex 最近会话的 token_count 读取账户额度，按实际窗口显示 5 小时和每周剩余量。仅检查最近 8 个日期目录中最新的 8 份日志末尾各 1 MiB。切换账号后可能仍显示上个账号的快照，超过 5 分钟或过重置时间标为过期。其他会话的 Token 和费用不计入任务。Codex 优先显示会话模型，未绑定时显示默认配置。Claude 的 DS V4.1 Flash 是目标模型，以匹配的网关记录为准。
 
-USD 优先显示匹配的网关金额，`~` 表示估算。缺少账单时，面板根据任务 Token 和所示模型给出标准 API 参考价，不计入费用历史。按  [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra) 和 [DeepSeek Flash](https://api-docs.deepseek.com/quick_start/pricing) 价格计算。累计输入无法区分单次长上下文、缓存保留时长或峰谷时段时显示范围。订阅实际扣费以服务商账单为准。
+USD 优先显示匹配的网关金额，`~` 表示估算。缺少账单时，面板根据任务 Token 和所示模型给出标准 API 参考价，不计入费用历史。按 [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra) 和 [DeepSeek Flash](https://api-docs.deepseek.com/quick_start/pricing) 价格计算。累计输入无法区分单次长上下文、缓存保留时长或峰谷时段时显示范围。订阅实际扣费以服务商账单为准。
 
 Neon 和 Hydrogen 使用启动配置中的模型名称，按 [Gemini 4 标准 API 费率](https://aistudio.google.com/docs/pricing) 对已采样的非缓存输入、缓存读取和输出分别估价。若在窗格内手动切换模型，启动配置可能与实际模型不同。角色表的 USD 列直接显示金额或估算范围，部分网关金额用 `+` 标识。
 
@@ -177,6 +251,25 @@ Neon 在任务项目中调用 `& $team @task -Route Auto`，按实际情况加�
 | 其余 | Standard | 人工批准 → RED → GREEN → VERIFY → REVIEW |
 
 方案定稿时移除 plan.md 的 DRAFT 标记。收到用户明确批准后才执行 `& $team @task -Approve`，审批绑定方案内容摘要。方案变更需重新批准，Full 需要重新预审。Full 每票独立验证通过后自动推进，旧 `-NextSlice` 不再推进。失败分诊后最多修复三次，DISCUSS 最多两轮。任务未结时通过 `-Workflow` 查看阻塞、下一阶段和执行 ID。需要人工介入时，确认旧分派已终止后，才可用 `-Abandon <id>` 关闭本地记录。该操作不会中断进程或重派任务。
+
+### Standard 的协作顺序
+
+以普通功能改动为例，先让测试角色写出能复现问题的用例，再让实现角色修改代码。独立验证通过后，Codex 结合变更和测试证据给出审查结论。
+
+```mermaid
+flowchart TD
+    A["向 Neon 描述需求"] --> B["选择模式并准备方案"]
+    B --> C{"用户批准方案？"}
+    C -->|需要调整| B
+    C -->|批准 Standard| D["Claude · RED 编写失败用例"]
+    D --> E["Hydrogen · GREEN 实现功能"]
+    E --> F["Claude · VERIFY 独立验证"]
+    F -->|通过| G["Codex · REVIEW 审查"]
+    F -->|失败| H["Neon 分析失败原因"]
+    G -->|要求修改| H
+    H -->|在返工上限内| E
+    G -->|通过| I["查看报告与变更"]
+```
 
 ### Full 的一次审批
 

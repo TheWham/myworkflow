@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="630" viewBox="0 0 1120 630" role="img" aria-labelledby="title desc">
+  <title id="title">MyWorkflow 复杂任务协作图</title>
+  <desc id="desc">Neon 澄清需求和编写规格，Codex 预审，Neon 拆票后用户审批。逐票选择 Claude 或 Hydrogen 实现，另一角色独立验证。全部通过后 Codex 复审。本地脚本管理阶段技能、交付凭证和等待。</desc>
+  <defs>
+    <pattern id="grid" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#263554"/></pattern>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0 6 3 0 6Z" fill="#97abc9"/></marker>
+    <style>
+      text{font-family:"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;fill:#edf3ff}
+      .eyebrow{font:bold 15px Consolas,monospace;letter-spacing:2px;fill:#9db6d9}
+      .heading{font-weight:700;font-size:27px}
+      .role{font:bold 18px Consolas,monospace}
+      .name{font-size:21px;font-weight:600}
+      .sub{font-size:17px;fill:#bfcee6}
+      .mint{fill:#63e7c2}.blue{fill:#81baff}.violet{fill:#c4abff}.gold{fill:#ffd285}
+      .node{fill:#172642;stroke:#354c6c;stroke-width:1.5}
+      .line{stroke:#97abc9;stroke-width:2;fill:none;marker-end:url(#arrow)}
+    </style>
+  </defs>
+  <rect width="1120" height="630" fill="#0c162b" rx="22"/>
+  <rect width="1120" height="630" fill="url(#grid)" rx="22"/>
+  <text class="eyebrow mint" x="40" y="40">MYWORKFLOW  /  FULL</text>
+  <text class="heading" x="40" y="81">一次审批，逐票实现与独立验证</text>
+  <text class="sub" x="1080" y="78" text-anchor="end">以一张就绪票为例，按风险选择其中一条路径</text>
+  <g text-anchor="middle">
+    <rect class="node" x="40" y="112" width="239" height="100" rx="13"/>
+    <text class="role mint" x="159" y="146">NEON</text>
+    <text class="name" x="159" y="183">澄清需求 · 编写规格</text>
+    <path class="line" d="M279 162H314"/>
+    <rect class="node" x="320" y="112" width="216" height="100" rx="13"/>
+    <text class="role violet" x="428" y="146">CODEX</text>
+    <text class="name" x="428" y="183">预审 · 按需绘图</text>
+    <path class="line" d="M536 162H571"/>
+    <rect class="node" x="577" y="112" width="216" height="100" rx="13"/>
+    <text class="role mint" x="685" y="146">NEON</text>
+    <text class="name" x="685" y="183">拆票 · 明确依赖</text>
+    <path class="line" d="M793 162H828"/>
+    <rect x="834" y="112" width="246" height="100" fill="#342b23" stroke="#d7a752" rx="13"/>
+    <text class="role gold" x="957" y="146">APPROVAL</text>
+    <text class="name" x="957" y="183">用户确认方案与票据</text>
+    <path class="line" d="M957 212V246H145V282"/>
+    <rect class="node" x="40" y="288" width="210" height="180" rx="13"/>
+    <text class="role mint" x="145" y="345">TICKETS</text>
+    <text class="name" x="145" y="383">取下一张票</text>
+    <text class="sub" x="145" y="420">前置依赖已通过</text>
+    <path class="line" d="M250 378H274V329H413"/>
+    <path class="line" d="M250 378H274V427H413"/>
+    <text class="sub" x="345" y="316">低风险且小</text>
+    <text class="sub" x="345" y="414">其他票</text>
+    <rect x="419" y="288" width="444" height="82" rx="13" fill="#112e38" stroke="#27605f"/>
+    <rect x="419" y="386" width="444" height="82" rx="13" fill="#132841" stroke="#325885"/>
+    <text class="name gold" x="517" y="337">Claude 实现</text>
+    <path class="line" d="M604 329H667"/>
+    <text class="name blue" x="763" y="337">Hydrogen 验证</text>
+    <text class="name blue" x="517" y="435">Hydrogen 实现</text>
+    <path class="line" d="M604 427H667"/>
+    <text class="name gold" x="763" y="435">Claude 验证</text>
+    <path class="line" d="M863 329H884V378H911"/>
+    <path d="M863 427H884V378" stroke="#97abc9" stroke-width="2" fill="none"/>
+    <rect x="917" y="288" width="163" height="180" rx="13" fill="#261f40" stroke="#735caa"/>
+    <text class="sub" x="998" y="338">所有票通过后</text>
+    <text class="role violet" x="998" y="383">CODEX</text>
+    <text class="name" x="998" y="420">双轴审查</text>
+  </g>
+  <path d="M40 504H1080" stroke="#354c6c"/>
+  <text class="eyebrow" x="40" y="544">LOCAL</text>
+  <text class="name" x="40" y="582">本地调度</text>
+  <g class="sub">
+    <text class="role mint" x="220" y="544">team_skills.py</text>
+    <text x="220" y="582">按角色与阶段生成技能清单</text>
+    <text class="role blue" x="535" y="544">scheduler.py</text>
+    <text x="535" y="582">检查审批、角色和交付报告</text>
+    <text class="role violet" x="850" y="544">wait-agent.ps1</text>
+    <text x="850" y="582">按运行编号续等</text>
+  </g>
+</svg>

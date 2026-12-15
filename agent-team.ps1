@@ -49,6 +49,7 @@ param(
     [string]$Agent,
     [switch]$Once,
     [switch]$Usage,
+    [switch]$RefreshQuota,
     [switch]$Workflow,
     [switch]$Health,
     [switch]$History,
@@ -90,7 +91,7 @@ if ($DiagramTypes -and $CompleteStage -ne "TO_SPEC") { throw "Specify -CompleteS
 . "$PSScriptRoot/team-common.ps1"
 if ($Skills -or $Context -or $Compact -or $Handoff -or $EnableAutoCompact -or $DisableAutoCompact -or
     $CompactionHistory -or $Tickets -or $Diagrams -or $CompleteStage -or $Monitor -or $Usage -or $Workflow -or $Health -or $History -or $Incidents -or $Report -or
-    $StopMonitor -or $StartMonitor -or $EnableRecovery -or $Route -or $Approve -or $NextSlice -or
+    $StopMonitor -or $StartMonitor -or $RefreshQuota -or $EnableRecovery -or $Route -or $Approve -or $NextSlice -or
     $Abandon -or $Policy -or $Check) {
     if ($StartMonitor) {
         $task = Invoke-TeamCommand "locate" $PSBoundParameters

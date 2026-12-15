@@ -14,8 +14,8 @@ import context_guard
 import diagrams
 import team_skills
 import telemetry as tm
-from team_core import FINISHED, HOME, ROLES, live, event, journal, read, save, snapshot
-from watchdog import Watch, account, database
+from team_core import FINISHED, HOME, ROLES, live, event, journal, read, save, snapshot, startup_dialog
+from watchdog import QUOTA_FAILURE_LIMIT, Watch, account, database
 
 SHANGHAI = dt.timezone(dt.timedelta(hours=8), "Asia/Shanghai")
 
@@ -81,8 +81,8 @@ def account_pools(h, now):
             pools.pop(key)
         pools.update(recent)
     for key, row in pools.items():
-        if key.startswith("codex/"):
-            pools[key] = dict(row, stale=now - row["at"] > 300 or bool(row.get("reset") and now >= row["reset"]))
+        if key.startswith(("codex/", "agy/")):
+            pools[key] = dict(row, stale=now - row.get("at", 0) > 300 or bool(row.get("reset") and now >= row["reset"]))
     return pools
 
 
@@ -252,7 +252,9 @@ def monitor(task, o, h, flow, now):
     if not any(k.startswith("codex/") for k in pools):
         notes.append("Codex 暂无本地额度快照")
     if h.get("quota_failures"):
-        notes.append(f"AGY 额度连续查询失败 {h['quota_failures']} 次，显示上次可用数据")
+        notes.append(f"AGY 额度连续查询失败 {h['quota_failures']} 次，仅显示缓存")
+        if h["quota_failures"] >= QUOTA_FAILURE_LIMIT:
+            notes.append("AGY 额度查询已暂停，使用 -RefreshQuota 手动重试")
     if h.get("reconnects"):
         notes.append(f"监听重连 {h['reconnects']} 次")
     for stage, key in (("DESIGN", "design"), ("CALIBRATE", "final")):
@@ -273,6 +275,13 @@ def monitor(task, o, h, flow, now):
 
 def panel(task, o):
     h = read(task / "health.json", {})
+    cached = read(HOME / "account.json", {})
+    if cached:
+        h["quota_failures"] = cached.get("fails", 0)
+        pools = h.setdefault("pools", {})
+        for key, row in cached.get("pools", {}).items():
+            if row.get("at", 0) >= pools.get(key, {}).get("at", 0):
+                pools[key] = row
     flow = read(task / "workflow.json", {})
     now = time.time()
     if o.get("Monitor") and not any(o.get(k) for k in (
@@ -384,8 +393,8 @@ def main(action):
             return 1
         # TUI can report idle before the AGY login picker renders.
         if runtime == "tui" and not current.get("session") and sys.argv[4:] != ["True"]:
-            HOME.mkdir(exist_ok=True, parents=True)
-            if account(time.time()).get("fails"):
+            time.sleep(1)
+            if startup_dialog(runtime, name):
                 return 1
             return int(live(runtime, name)["status"] not in FINISHED)
         return 0
@@ -446,6 +455,8 @@ def main(action):
         if any(o.get(k) for k in ("Route", "Approve", "NextSlice", "Abandon", "CompleteStage")):
             update(task, o)
             o["Workflow"] = True
+        if o.get("RefreshQuota") or o.get("Monitor"):
+            account(time.time(), force=bool(o.get("RefreshQuota")))
         while True:
             if watching and sys.stdout.isatty() and os.getenv("TERM") != "dumb":
                 print("\033[2J\033[H", end="")

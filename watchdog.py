@@ -15,13 +15,17 @@ from scheduler import reconcile
 from team_core import HOME, ROLES, command, digest, event, live, read, save
 
 
-def account(now):
-    # Share quota polls across simultaneous teams.
+QUOTA_FAILURE_LIMIT = 3
+
+
+def account(now, *, force=False):
+    # Only an explicit panel request may launch AGY. Share its cache across teams.
+    HOME.mkdir(exist_ok=True, parents=True)
     with contextlib.closing(sqlite3.connect(HOME / "quota.lock", timeout=15)) as db:
         db.execute("BEGIN IMMEDIATE")
         path = HOME / "account.json"
         previous = read(path, {})
-        if now < previous.get("next", 0):
+        if not force and (previous.get("fails", 0) >= QUOTA_FAILURE_LIMIT or now < previous.get("next", 0)):
             return previous
         data = command("agy", "usage", "--json", timeout=12)
         pools = tm.quotas(data.get("quota") or data.get("quotas") or data, "agy")
@@ -165,8 +169,6 @@ class Watch:
         self.processes = {}
         self.health = read(task / "health.json", {})
         self.stream = Events(task.name) if self.runtime == "desktop" else None
-        self.poll = None
-        self.account = read(HOME / "account.json", {})
         self.tick = 0
         self.recorded = False
 
@@ -191,13 +193,8 @@ class Watch:
         active = {r["role"]: r for r in flow.get("runs", []) if not r.get("end")}
         now = time.time()
         recovery = (task / "recovery.enabled").exists() and self.tick > 0
-        if self.poll and self.poll.done():
-            if not self.poll.exception():
-                self.account = self.poll.result()
-            self.poll = None
-        if not self.poll and now >= self.account.get("next", 0):
-            self.poll = pool.submit(account, now)
-        pools = self.account.get("pools", {}).copy()
+        cached = read(HOME / "account.json", {})
+        pools = cached.get("pools", {}).copy()
         checks = {k: pool.submit(live, self.runtime, a["name"]) for k, a in agents.items()}
         metrics, hints, sessions, terminals = {}, {}, {}, {}
         for role, a in agents.items():
@@ -292,13 +289,13 @@ class Watch:
                 event(task, "recovered", id=i["id"])
         save(task / "incidents.json", self.incidents)
         self.health = dict(at=now, pid=os.getpid(), agents=metrics, pools=pools, hints=hints,
-                           recovery=recovery, quota_failures=self.account.get("fails", 0),
+                           recovery=recovery, quota_failures=cached.get("fails", 0),
                            events=self.stream.status if self.stream else "hook-poll",
                            reconnects=self.stream.reconnects if self.stream else 0)
         save(task / "health.json", self.health)
-        if self.tick % 10 == 0 or flow.get("completed") and not self.recorded:
+        if flow.get("completed") and not active:
             record(task, flow, metrics)
-            self.recorded = bool(flow.get("completed"))
+            self.recorded = True
         self.tick += 1
 
     def run(self):
@@ -315,6 +312,8 @@ class Watch:
                         before = time.monotonic()
                         try:
                             self.sample(pool)
+                            if self.recorded:
+                                break
                             offline = offline + 1 if all(m.get("status") == "offline" for m in self.health["agents"].values()) else 0
                             if offline >= 30:
                                 break

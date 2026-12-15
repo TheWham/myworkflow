@@ -225,6 +225,7 @@ $task = @{ ProjectPath = 'D:\path\to\your-repo'; TaskId = 'feat-login' }
 & $team @task -Health
 & $team @task -Monitor           # 显示一次快照后返回，兼容 -Once
 & $team @task -Monitor -Watch    # 每两秒刷新，Ctrl+C 退出面板
+& $team @task -RefreshQuota      # 手动查询一次 AGY 额度，即使已暂停也会重试
 & $team @task -Monitor -Agent hydrogen
 & $team @task -Usage
 & $team @task -Workflow
@@ -324,7 +325,7 @@ Standard 需要并行时，先启动带 `-Parallel` 的 VERIFY，再启动带同
 ### 用量和复盘
 
 - 上下文、累计输入/输出、最新及按输入量加权的缓存命中率、账户池和美元费用分列。AGY 按独立状态栏去重采样，可能漏掉两次刷新间的请求。Codex 使用 Hook 会话 ID 和增量 token_count，Desktop 首次分派时由 Codex 写入 codex.id。Claude 使用独立会话 ID 和增量 JSONL。Codex 输入已包含缓存，推理包含在输出内。Claude 和 AGY 输入加上缓存读取和创建。
-- AGY 账户默认两分钟查询一次，失败指数退避，重置时间使用上海时区。额度剩余提醒为 20%、10%、5%。提示有五分钟冷却。
+- 后台监控只读本地额度缓存，继续采集 Token 和费用。打开 `-Monitor` 时按需调用一次 `agy usage --json`，成功后两分钟内复用缓存，失败后延长间隔。`-Watch` 后续刷新和 `-Usage` 只读本地数据。跨团队共享缓存，连续失败 3 次后暂停查询。用 `-RefreshQuota` 手动重试，成功后恢复按需查询。主动查询可能触发 AGY 自更新并短暂弹窗。重置时间使用上海时区。额度剩余提醒为 20%、10%、5%，提示有五分钟冷却。
 
 ### 上下文保护
 
@@ -388,7 +389,7 @@ Standard 需要并行时，先启动带 `-Parallel` 的 VERIFY，再启动带同
 | 任务编号已存在 | 查旧任务时明确传入 `-ProjectPath` 与 `-TaskId`。启动新任务时换用新编号，或省略编号自动生成 |
 | 报告已写入但任务没有推进 | 检查运行编号、报告末行、终端状态和完成序号。先用 `-Workflow` 查看原执行，再决定是否续等 |
 | USD 显示短横线或额度已过期 | 查看 `-Health`，检查会话是否绑定、是否已有用量、模型是否可计价。额度快照与当前任务费用的统计范围不同 |
-| 退出面板后仍有后台进程 | `Ctrl+C` 仅退出实时面板。用 `-StopMonitor` 停止采集，四个角色仍保留 |
+| 退出面板后仍有后台进程 | `Ctrl+C` 仅退出实时面板。工作流标记为完成且无进行中的派发时，监控器保存最后一次快照和历史后退出，保留四个角色。等待审批、空闲或 Legacy 模式不会触发完成。用 `-StopMonitor` 手动停止采集，重新规划后可用 `-StartMonitor` 恢复 |
 
 ## 测试与贡献
 

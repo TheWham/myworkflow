@@ -27,6 +27,7 @@ class WorkflowTests(test_team.TeamFixture):
         for opts in ({}, {"Once": True}, {"Watch": True}):
             payload = json.dumps(dict(Monitor=True, **opts))
             with self.subTest(opts=opts), patch.object(team, "locate", return_value=self.task), \
+                    patch.object(team, "account") as quota, \
                     patch.object(team, "panel") as render, patch.object(team.time, "sleep", side_effect=KeyboardInterrupt) as sleep, \
                     patch.object(team.sys, "stdin", io.StringIO(payload)), \
                     contextlib.redirect_stdout(io.StringIO()):
@@ -37,6 +38,8 @@ class WorkflowTests(test_team.TeamFixture):
                     self.assertEqual(team.main("panel"), 0)
                     sleep.assert_not_called()
                 render.assert_called_once()
+                quota.assert_called_once()
+                self.assertFalse(quota.call_args.kwargs["force"])
 
     def test_monitor_layout_and_colors(self):
         save(self.task / "health.json", dict(at=time.time(), quota_failures=3,
@@ -393,7 +396,6 @@ function herdr {
         state["runtime"] = "herdr-desktop-hc"
         save(self.task / "state.json", state)
         watch = watchdog.Watch(self.task)
-        watch.account = {"next": time.time() + 120}
         ctx = 93
         def terminal(rt, agent):
             return dict(id=agent, status="idle", seq=1)

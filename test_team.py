@@ -287,12 +287,52 @@ class TeamTests(TeamFixture):
         self.assertEqual(w.hint({}, dict(context=93), 1), "handoff")
         self.assertEqual(w.hint({}, dict(context=93), 0), "retain")
 
+    def test_quota_pause_and_manual_recovery(self):
+        save(self.root / "account.json", dict(pools={"agy/test": dict(at=1, left=55)}))
+        with patch.object(w, "command", return_value={}) as query:
+            for attempt in range(1, 4):
+                result = w.account(attempt * 2000)
+                self.assertEqual(result["fails"], attempt)
+                self.assertEqual(w.account(attempt * 2000 + 1), result)
+            self.assertEqual(w.account(100000)["pools"]["agy/test"]["left"], 55)
+            self.assertEqual(query.call_count, 3)
+            query.return_value = {"quota": {"test": {"remaining_fraction": .75}}}
+            with patch.object(team, "locate", return_value=self.task), \
+                    patch.object(team.sys, "stdin", io.StringIO('{"RefreshQuota":true}')), \
+                    contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(team.main("panel"), 0)
+            self.assertIn("agy/test", out.getvalue())
+            self.assertEqual(query.call_count, 4)
+            self.assertEqual(read(self.root / "account.json")["fails"], 0)
+
+    def test_watch_finishes_without_launching_agy(self):
+        s.update(self.task, {"Route": "Direct"})
+        s.update(self.task, {"Approve": True})
+        self.finish(self.start("LIGHT", Agent="claude"))
+        self.finish(self.start("VERIFY", Agent="hydrogen"))
+        watch = w.Watch(self.task)
+        with patch.object(w, "live", side_effect=lambda runtime, name: dict(id=name, status="idle")), \
+                patch.object(w.tm, "collect", return_value={}), patch.object(w, "account") as quota, \
+                patch.object(w, "command", return_value={}), patch.object(w.time, "sleep", side_effect=AssertionError):
+            watch.run()
+            quota.assert_not_called()
+        self.assertTrue(watch.recorded)
+        self.assertEqual(set(read(self.task / "health.json")["agents"]), set(team.ROLES))
+        self.assertIn("watch-stopped", (self.task / "events.jsonl").read_text(encoding="utf-8"))
+
+    def test_tui_ready_checks_dialog_without_quota(self):
+        with patch.object(team.sys, "argv", ["team.py", "ready", "tui", "neon", "False"]), \
+                patch.object(team, "live", return_value=dict(status="idle")), patch.object(team.time, "sleep"), \
+                patch.object(team, "startup_dialog", side_effect=[True, False]), patch.object(team, "account") as quota:
+            self.assertEqual(team.main("ready"), 1)
+            self.assertEqual(team.main("ready"), 0)
+            quota.assert_not_called()
+
     def test_watch_resume_after_missing(self):
         s.update(self.task, {"Route": "Direct"})
         s.update(self.task, {"Approve": True})
         run = self.start("LIGHT")
         watch = w.Watch(self.task)
-        watch.account = {"next": time.time() + 120}
         (self.task / "recovery.enabled").touch()
         def terminal(runtime, name):
             return dict(id=name, status="idle", seq=2)

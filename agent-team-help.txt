@@ -14,8 +14,9 @@ Neon 负责方案和调度。确认方案后，在 Neon 中回复“批准，开
 另开一个终端查看监控。只在可信项目启动，现有启动参数会跳过部分权限确认。
 
 查看进度和用量
-  agent-team -Monitor               显示一次彩色状态快照，立即返回命令行
-  agent-team -Monitor -Watch        每两秒刷新，Ctrl+C 退出面板，不停止后台采集
+  agent-team -Monitor               显示一次状态快照，按需查询 AGY 额度，连续失败 3 次后暂停
+  agent-team -Monitor -Watch        打开时按需查询一次，随后每两秒刷新本地数据，Ctrl+C 退出面板
+  agent-team -RefreshQuota          手动查询 AGY 额度，成功后解除暂停
   agent-team -Monitor -Agent hydrogen     单角色详情，可选 neon、hydrogen、codex、claude
   agent-team -Monitor -Once         兼容原有命令，效果与 -Monitor 相同
   agent-team -Usage                 上下文、累计 Token、缓存、账户额度和费用快照
@@ -31,7 +32,7 @@ Neon 负责方案和调度。确认方案后，在 Neon 中回复“批准，开
 
 监听器
   agent-team -EnableRecovery        先用 -Health 确认采集正常，再开启后台续等
-  agent-team -StopMonitor           停止当前任务的监听器，保留各角色进程
+  agent-team -StopMonitor           手动停止监听器，保留各角色进程。工作流完成后监听器自动退出
   agent-team -StartMonitor          恢复当前任务的监听器
   agent-team -NoMonitor             启动新团队，跳过监听器及状态栏采集
 默认关闭业务续等，开启上下文保护。续等沿用原分派，不会自动重发任务或重启角色。
